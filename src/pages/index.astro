@@ -1,0 +1,446 @@
+---
+import { Picture } from 'astro:assets';
+import heroImage from '../assets/serum-portada.jpg';
+import EditorialSections from '../components/EditorialSections.astro';
+import { landing } from '../content/landing';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const { brand, pageTitle, pageDescription, skipLabel, navigation, product, order } = landing;
+---
+
+<BaseLayout title={pageTitle} description={pageDescription}>
+  <a class="button skip-link" href="#contenido">{skipLabel}</a>
+  <header id="inicio" class="site-header">
+    <div class="site-header__inner">
+      <a class="wordmark" href={order.returnPath}>{brand}</a>
+      <nav aria-label={navigation.label}>
+        <a href="#serum">{navigation.product}</a>
+        <a href="#ayuda">{navigation.help}</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__scene">
+        <Picture
+          src={heroImage}
+          alt={product.imageAlt}
+          widths={[360, 480, 640, 768, 960, 1200, 1254]}
+          sizes="(min-width: 800px) 54vw, 100vw"
+          formats={['avif', 'webp']}
+          fallbackFormat="jpg"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+          class="hero__image"
+        />
+      </div>
+
+      <div class="hero__panel">
+        <div class="hero__copy">
+          <p class="eyebrow hero__eyebrow">{product.exclusivity}</p>
+          <h1 id="hero-title">{product.category} <em>{product.variant}</em></h1>
+          <p class="hero__tagline">{product.tagline}</p>
+          <div class="hero__commerce">
+            <p class="hero__price"><strong>{product.priceLabel}</strong><span>{product.priceNote}</span></p>
+            <div class="hero__actions">
+              <a class="button hero__buy" href={order.path} data-buy-primary>{product.buyLabel}</a>
+              <a class="text-link" href="#serum">{product.exploreLabel}</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <EditorialSections />
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap site-footer__inner">
+      <a class="wordmark" href="#inicio">{brand}</a>
+      <a class="text-link" href="#ayuda">{navigation.help}</a>
+    </div>
+  </footer>
+
+  <aside class="buy-dock" aria-label={product.quickBuyLabel} hidden>
+    <p class="buy-dock__price"><strong>{product.priceLabel}</strong><span>{product.priceNote}</span></p>
+    <a class="button" href={order.path}>{product.buyLabel}</a>
+  </aside>
+</BaseLayout>
+
+<script>
+  const scene = document.querySelector('.hero__scene');
+  const heroImage = scene?.querySelector('img');
+
+  if (heroImage) {
+    heroImage.decode().then(() => scene?.setAttribute('data-lit', ''), () => {});
+  }
+
+  if ('IntersectionObserver' in window) {
+    const primary = document.querySelector('[data-buy-primary]');
+    const dock = document.querySelector<HTMLElement>('.buy-dock');
+
+    if (primary && dock) {
+      const buyObserver = new IntersectionObserver(([entry]) => {
+        dock.hidden = entry.isIntersecting || entry.boundingClientRect.bottom > 0;
+      });
+      buyObserver.observe(primary);
+    }
+
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.setAttribute('data-arrived', '');
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.12 });
+
+    document.querySelectorAll('[data-reveal]').forEach((element) => revealObserver.observe(element));
+  }
+</script>
+
+<style>
+  .site-header {
+    position: relative;
+    z-index: 1;
+    border-block-end: 1px solid var(--rule);
+    background: var(--canvas);
+  }
+
+  .site-header__inner {
+    display: flex;
+    max-inline-size: 116rem;
+    min-block-size: clamp(3.5rem, 6vw, 5.1rem);
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  .site-header .wordmark,
+  .site-footer .wordmark {
+    display: inline-flex;
+    min-block-size: 2.75rem;
+    align-items: center;
+  }
+
+  .site-header nav {
+    display: flex;
+    gap: clamp(0.85rem, 3.6vw, 2.8rem);
+  }
+
+  nav a {
+    display: inline-flex;
+    min-block-size: 2.75rem;
+    align-items: center;
+    font-size: 0.875rem;
+    font-weight: 680;
+    text-decoration: none;
+    text-underline-offset: 0.28em;
+  }
+
+  nav a:hover {
+    text-decoration: underline;
+  }
+
+  .hero {
+    display: grid;
+    max-inline-size: 116rem;
+    min-block-size: clamp(35rem, 53vw, 47rem);
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    grid-template-areas: 'copy scene';
+    margin-inline: auto;
+  }
+
+  .hero__scene {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    grid-area: scene;
+    background: var(--ink);
+  }
+
+  .hero__scene :global(picture) {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .hero__scene :global(.hero__image) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    object-position: 50% 52%;
+  }
+
+  .hero__scene::after {
+    position: absolute;
+    z-index: 1;
+    inset: -20% -37%;
+    background: linear-gradient(117deg, transparent 39%, #f4c995 50%, transparent 61%);
+    content: '';
+    mix-blend-mode: screen;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .hero__panel {
+    display: grid;
+    align-items: center;
+    grid-area: copy;
+    padding: clamp(2.75rem, 6vw, 6rem) var(--gutter);
+    background: radial-gradient(ellipse at 25% 22%, var(--surface), transparent 75%), var(--canvas);
+  }
+
+  .hero__copy {
+    inline-size: min(100%, 33rem);
+    justify-self: end;
+  }
+
+  .hero__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-block-end: 1.25rem;
+  }
+
+  .hero__eyebrow::before {
+    inline-size: 1.65rem;
+    block-size: 1px;
+    background: var(--metal);
+    content: '';
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(4.7rem, 8.5vw, 8.5rem);
+    font-weight: 520;
+    letter-spacing: -0.061em;
+    line-height: 0.8;
+  }
+
+  h1 em {
+    display: block;
+    font-weight: 510;
+  }
+
+  .hero__tagline {
+    margin-block-start: 1.65rem;
+    color: var(--secondary);
+    font-size: clamp(1rem, 1.5vw, 1.25rem);
+  }
+
+  .hero__commerce {
+    max-inline-size: 23rem;
+    margin-block-start: 1.95rem;
+    padding-block-start: 0.9rem;
+    border-block-start: 1px solid var(--rule);
+  }
+
+  .hero__price,
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.8rem;
+  }
+
+  .hero__price {
+    align-items: baseline;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .hero__price strong {
+    color: var(--ink);
+    font-size: 1.4rem;
+    font-weight: 720;
+    letter-spacing: -0.035em;
+  }
+
+  .hero__actions {
+    gap: 0.4rem 1.3rem;
+    margin-block-start: 0.85rem;
+  }
+
+  .hero__buy {
+    min-inline-size: 10.9rem;
+  }
+
+  .site-footer {
+    background: var(--canvas);
+  }
+
+  .site-footer__inner {
+    display: flex;
+    min-block-size: 5.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .site-footer .wordmark {
+    font-size: 1.85rem;
+  }
+
+  .buy-dock {
+    display: none;
+  }
+
+  @media (max-width: 799px) {
+    :global(html) {
+      scroll-padding-block-end: 5.5rem;
+    }
+
+    .site-header__inner {
+      flex-wrap: wrap;
+      gap: 0 1rem;
+      padding-inline: clamp(0.75rem, 5vw, 1.25rem);
+    }
+
+    .site-header .wordmark {
+      font-size: clamp(1.75rem, 8vw, 2rem);
+    }
+
+    .site-header nav {
+      gap: clamp(1rem, 5.5vw, 1.75rem);
+      white-space: nowrap;
+    }
+
+    .hero {
+      min-block-size: auto;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'scene' 'copy';
+    }
+
+    .hero__scene {
+      min-block-size: clamp(15rem, max(72vw, min(82vw, 44svh)), 38rem);
+    }
+
+    .hero__scene :global(.hero__image) {
+      object-position: 50% 54%;
+    }
+
+    .hero__panel {
+      justify-items: center;
+      padding-block: 1.25rem 0.85rem;
+      text-align: center;
+    }
+
+    .hero__copy {
+      max-inline-size: 30rem;
+      justify-self: center;
+    }
+
+    .hero__eyebrow {
+      justify-content: center;
+      gap: 0.6rem;
+      margin-block-end: 0.55rem;
+    }
+
+    .hero__eyebrow::before {
+      inline-size: 1.15rem;
+    }
+
+    h1 {
+      font-size: clamp(2.55rem, 13.3vw, 5.5rem);
+      line-height: 0.93;
+    }
+
+    h1 em {
+      display: inline;
+    }
+
+    .hero__tagline {
+      margin-block-start: 0.55rem;
+    }
+
+    .hero__commerce {
+      margin: 0.95rem auto 0;
+      padding-block-start: 0.6rem;
+    }
+
+    .hero__price {
+      justify-content: center;
+    }
+
+    .hero__price strong {
+      font-size: 1.25rem;
+    }
+
+    .hero__actions {
+      display: grid;
+      gap: 0;
+      margin-block-start: 0.55rem;
+    }
+
+    .hero__actions .text-link {
+      justify-self: center;
+    }
+
+    .buy-dock:not([hidden]) {
+      position: fixed;
+      z-index: 3;
+      inset: auto 0 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.65rem max(var(--gutter), env(safe-area-inset-right)) max(0.65rem, env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+      border-block-start: 1px solid var(--rule);
+      background: var(--surface);
+      box-shadow: 0 -0.5rem 1.5rem #171f301a;
+    }
+
+    .buy-dock__price strong,
+    .buy-dock__price span {
+      display: block;
+    }
+
+    .buy-dock__price span {
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+
+    .buy-dock .button {
+      min-block-size: 2.75rem;
+      padding-inline: 1rem;
+    }
+
+    :global(body:has(.buy-dock:not([hidden]))) .site-footer {
+      padding-block-end: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero__scene[data-lit] :global(.hero__image) {
+      animation: settle-bottle 1250ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+    }
+
+    .hero__scene[data-lit]::after {
+      animation: sweep-light 1800ms ease-out both;
+    }
+
+    :global([data-reveal][data-arrived]) {
+      animation: reveal-section 450ms cubic-bezier(0.2, 0.65, 0.3, 1) both;
+    }
+
+    @keyframes settle-bottle {
+      from { transform: scale(1.025) translateY(0.3rem); }
+      to { transform: none; }
+    }
+
+    @keyframes sweep-light {
+      0% { opacity: 0; transform: translateX(-27%); }
+      32% { opacity: 0.28; }
+      100% { opacity: 0; transform: translateX(30%); }
+    }
+
+    @keyframes reveal-section {
+      from { opacity: 0.94; transform: translateY(0.65rem); }
+      to { opacity: 1; transform: none; }
+    }
+  }
+</style>

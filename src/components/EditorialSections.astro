@@ -1,0 +1,380 @@
+---
+import { Picture } from 'astro:assets';
+import detailImage from '../assets/serum-detalle.jpg';
+import { landing } from '../content/landing';
+
+const { detail, ritual, help, closing, product, order } = landing;
+---
+
+<section class="detail-band" id="serum" aria-labelledby="detail-title">
+  <div class="wrap detail-layout">
+    <figure class="detail-figure" data-reveal>
+      <Picture
+        src={detailImage}
+        alt={detail.imageAlt}
+        widths={[360, 480, 640, 768, 960, 1200]}
+        sizes="(min-width: 1360px) 660px, (min-width: 800px) 52vw, calc(100vw - 40px)"
+        formats={['avif', 'webp']}
+        fallbackFormat="jpg"
+        loading="lazy"
+        decoding="async"
+        class="detail-image"
+      />
+      <figcaption>{detail.caption}</figcaption>
+    </figure>
+    <div class="detail-copy" data-reveal>
+      <p class="eyebrow">{detail.eyebrow}</p>
+      <h2 id="detail-title">{detail.title}</h2>
+      <p class="detail-description">{detail.description}</p>
+    </div>
+  </div>
+</section>
+
+<section class="ritual-band" id="uso" aria-labelledby="ritual-title">
+  <div class="wrap ritual-layout">
+    <header class="ritual-heading" data-reveal>
+      <p class="eyebrow">{ritual.eyebrow}</p>
+      <h2 id="ritual-title">{ritual.title}</h2>
+    </header>
+    <ol class="ritual-steps" role="list" data-reveal>
+      {ritual.steps.map((step, index) => (
+        <li>
+          <span class="step-number" aria-hidden="true">{index + 1}</span>
+          <div>
+            <h3>{step.title}</h3>
+            <p>{step.description}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+    <p class="ritual-note">{ritual.note}</p>
+  </div>
+</section>
+
+<section class="help-band" id="ayuda" aria-labelledby="help-title">
+  <div class="wrap help-layout">
+    <header class="help-heading" data-reveal>
+      <p class="eyebrow">{help.eyebrow}</p>
+      <h2 id="help-title">{help.title}</h2>
+      <p class="help-description">{help.description}</p>
+      <a href="#preguntas" class="text-link help-link">{help.linkLabel}</a>
+    </header>
+    <div class="faq-list" id="preguntas" tabindex="-1" data-reveal>
+      {help.faqs.map((faq) => (
+        <details>
+          <summary>
+            <span>{faq.question}</span>
+            <span class="faq-state" aria-hidden="true"></span>
+          </summary>
+          <p>{faq.answer}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
+
+<section class="closing-band" aria-labelledby="closing-title">
+  <div class="wrap closing-layout" data-reveal>
+    <p class="eyebrow">{closing.eyebrow}</p>
+    <h2 id="closing-title">{closing.title}</h2>
+    <p class="closing-price"><strong>{product.priceLabel}</strong><span>{product.priceNote}</span></p>
+    <a href={order.path} class="button button--light">{product.buyLabel}</a>
+  </div>
+</section>
+
+<style>
+  h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 6vw, 5.65rem);
+    font-weight: 500;
+    letter-spacing: -0.052em;
+    line-height: 0.93;
+    text-wrap: balance;
+  }
+
+  .eyebrow {
+    margin: 0 0 1rem;
+  }
+
+  .detail-band,
+  .closing-band {
+    --focus-ring: var(--surface);
+    color: var(--surface);
+    background: var(--ink);
+  }
+
+  .detail-band .eyebrow,
+  .closing-band .eyebrow {
+    color: var(--metal);
+  }
+
+  .detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.9fr);
+    gap: clamp(2.75rem, 7vw, 8.25rem);
+    align-items: center;
+    padding-block: clamp(4.5rem, 9vw, 8.5rem);
+  }
+
+  .detail-figure {
+    margin: 0;
+  }
+
+  .detail-figure :global(picture) {
+    display: block;
+    overflow: hidden;
+    background: var(--scene);
+  }
+
+  .detail-figure :global(.detail-image) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1.19;
+    object-fit: cover;
+    object-position: center 57%;
+  }
+
+  .detail-figure figcaption {
+    margin-top: 0.75rem;
+    color: var(--scene);
+    font-size: 0.8125rem;
+  }
+
+  .detail-copy {
+    max-width: 30rem;
+  }
+
+  .detail-description,
+  .help-description {
+    max-width: 31ch;
+    margin: 1.45rem 0 0;
+    font-size: clamp(1rem, 1.5vw, 1.125rem);
+    line-height: 1.65;
+  }
+
+  .detail-description {
+    color: var(--scene);
+  }
+
+  .ritual-band {
+    background: var(--canvas);
+  }
+
+  .ritual-layout {
+    padding-block: clamp(4.5rem, 9vw, 8.5rem);
+  }
+
+  .ritual-heading {
+    max-width: 44rem;
+    margin-bottom: clamp(2.1rem, 4.5vw, 4.25rem);
+  }
+
+  .ritual-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(1rem, 4.5vw, 4.5rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ritual-steps li {
+    display: grid;
+    grid-template-columns: 1.6rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 1.2rem 0 1rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .step-number {
+    color: var(--line);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.8;
+  }
+
+  .ritual-steps h3 {
+    margin: 0 0 0.45rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.7rem, 3vw, 2.25rem);
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .ritual-steps p,
+  .ritual-note {
+    max-width: 36ch;
+    margin: 0;
+    color: var(--secondary);
+    line-height: 1.6;
+  }
+
+  .ritual-note {
+    max-width: 64ch;
+    margin-top: 1.6rem;
+    font-size: 0.875rem;
+  }
+
+  .help-band {
+    background: var(--surface);
+  }
+
+  .help-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
+    align-items: start;
+    gap: clamp(2.5rem, 7vw, 7.5rem);
+    padding-block: clamp(4.5rem, 9vw, 8.5rem);
+  }
+
+  .help-heading {
+    max-width: 36rem;
+  }
+
+  .help-description {
+    color: var(--secondary);
+  }
+
+  .help-link {
+    margin-top: 0.75rem;
+  }
+
+  .faq-list {
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 1.5rem;
+  }
+
+  .faq-list details {
+    border-top: 1px solid var(--line);
+  }
+
+  .faq-list summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.75rem;
+    padding: 0.82rem 0.25rem;
+    font-weight: 600;
+    line-height: 1.35;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .faq-list summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-list summary:hover {
+    color: var(--focus);
+  }
+
+  .faq-list summary:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  .faq-state {
+    position: relative;
+    display: grid;
+    flex: 0 0 1.25rem;
+    height: 1.25rem;
+    place-items: center;
+    color: var(--line);
+  }
+
+  .faq-state::before,
+  .faq-state::after {
+    position: absolute;
+    width: 0.75rem;
+    height: 2px;
+    background: currentColor;
+    content: '';
+  }
+
+  .faq-state::after {
+    transform: rotate(90deg);
+  }
+
+  .faq-list details[open] .faq-state::after {
+    visibility: hidden;
+  }
+
+  .faq-list details p {
+    max-width: 57ch;
+    margin: 0;
+    padding: 0 2rem 1.15rem 0.25rem;
+    color: var(--secondary);
+    line-height: 1.6;
+  }
+
+  .closing-band {
+    background-image: radial-gradient(ellipse at 75% 20%, var(--action) 0, transparent 57%);
+  }
+
+  .closing-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-block: clamp(4.75rem, 9vw, 8.5rem);
+    text-align: center;
+  }
+
+  .closing-layout h2 {
+    max-width: 16ch;
+  }
+
+  .closing-price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.25rem 0.65rem;
+    margin: 1.6rem 0 1rem;
+    color: var(--scene);
+    font-size: 0.875rem;
+  }
+
+  .closing-price strong {
+    color: var(--surface);
+    font-size: 1.125rem;
+  }
+
+  @media (max-width: 799px) {
+    h2 {
+      font-size: clamp(2.8rem, 9vw, 4.6rem);
+    }
+
+    .detail-layout,
+    .help-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .detail-layout {
+      gap: 2rem;
+      padding-block: 3.75rem 4.5rem;
+    }
+
+    .detail-figure :global(.detail-image) {
+      aspect-ratio: 1.05;
+    }
+
+    .ritual-steps {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    .ritual-steps li {
+      padding-block: 1rem 1.2rem;
+    }
+
+    .ritual-note {
+      margin-top: 0.4rem;
+    }
+
+    .closing-layout .button {
+      width: min(100%, 22rem);
+    }
+  }
+</style>

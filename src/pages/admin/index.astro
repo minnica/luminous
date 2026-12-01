@@ -1,0 +1,322 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { adminAuth, getAdmin, privateHeaders } from '../../server/admin';
+import { getMetrics, getProduct, listAttempts, money } from '../../server/store';
+
+export const prerender = false;
+for (const [key, value] of Object.entries(privateHeaders)) Astro.response.headers.set(key, value);
+
+const configured = Boolean(adminAuth());
+const user = await getAdmin(Astro.request.headers).catch(() => undefined);
+const rawReference = Astro.url.searchParams.get('folio')?.trim().toUpperCase() ?? '';
+const reference = /^LU-[0-9A-F]{16}$/.test(rawReference) ? rawReference : '';
+const onlyPaid = Astro.url.searchParams.get('vista') === 'pedidos';
+const page = Math.min(1000, Math.max(1, Number.parseInt(Astro.url.searchParams.get('pagina') ?? '1') || 1));
+const dashboard = user ? await Promise.all([getProduct(), listAttempts(reference, onlyPaid, page), getMetrics()])
+  .catch(() => undefined) : undefined;
+const [product, attempts, counts] = dashboard ?? [];
+const messages: Record<string, string> = {
+  saved: 'Cambios guardados.',
+  conflict: 'Los datos cambiaron. Revisa los valores actuales y vuelve a guardar.',
+  invalid: 'Revisa los datos que ingresaste.',
+  unavailable: 'No se pudo guardar el cambio en este momento.',
+};
+const message = messages[Astro.url.searchParams.get('estado') ?? ''];
+const channels = { web: 'Landing', instagram: 'Instagram', tiktok: 'TikTok', enlace: 'Enlace de pago' };
+const steps = { envio: 'Envío', pago: 'Pago', confirmado: 'Confirmación' };
+const statuses = { open: 'En curso', held: 'Pago pendiente', paid: 'Por despachar', expired: 'Vencido' };
+const issues: Record<string, string> = {
+  'invalid-address': 'Datos de envío incompletos o inválidos',
+  'stripe-error': 'Stripe rechazó el pago o pidió corregir datos',
+  'no-stock': 'Sin existencias disponibles',
+  'quote-changed': 'El importe cambió antes de abrir el pago',
+  'checkout-unavailable': 'El formulario de pago no abrió',
+};
+const date = new Intl.DateTimeFormat('es-MX', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City',
+});
+function listPage(nextPage: number) {
+  const params = new URLSearchParams({ pagina: String(nextPage) });
+  if (reference) params.set('folio', reference);
+  if (onlyPaid) params.set('vista', 'pedidos');
+  return `/admin/?${params}#intentos`;
+}
+---
+
+<BaseLayout title="Administración | Luminous" description="Panel privado de Luminous">
+  <header class="admin-header">
+    <div class="admin-width admin-header__inner">
+      <a class="wordmark" href="/">Luminous</a>
+      {user && <nav aria-label="Panel">
+        <a href="#producto">Producto</a>
+        <a href="#intentos">Intentos</a>
+        <a href="#enlaces">Enlaces</a>
+        <button class="plain" type="button" id="sign-out">Cerrar sesión</button>
+      </nav>}
+    </div>
+  </header>
+
+  <main class:list={['admin-width', 'admin-main', { 'admin-main--login': !user }]}>
+    {!user ? (
+      <section class="admin-card login">
+        <h1>Administración</h1>
+        {configured ? (
+          <form id="sign-in" method="post" class="stack" action="/api/admin/auth/sign-in/email/">
+            <label>Correo electrónico<input name="email" type="email" autocomplete="username" required /></label>
+            <label>Contraseña<input name="password" type="password" autocomplete="current-password" required /></label>
+            <button type="submit" class="button">Entrar</button>
+            <p id="login-status" role="status" hidden></p>
+          </form>
+        ) : <p>El panel requiere conexión a la base de datos y acceso administrativo configurado.</p>}
+      </section>
+    ) : (
+      <>
+        <div class="admin-intro">
+          <div>
+            <p class="eyebrow">Operación del piloto</p>
+            <h1>Administración</h1>
+          </div>
+          <span class="mode">Modo de prueba</span>
+        </div>
+        {message && <p class="feedback" role="status">{message}</p>}
+        {!dashboard && <p role="status">El panel no pudo consultar la base de datos. Vuelve a cargar la página.</p>}
+        {product && attempts && counts && <>
+          <dl class="metrics">
+            <div><dt>Disponibles</dt><dd>{product.available}</dd></div>
+            <div><dt>Intentos</dt><dd>{counts.attempts}</dd></div>
+            <div><dt>Pagos confirmados</dt><dd>{counts.paid}</dd></div>
+            <div><dt>Por despachar</dt><dd>{counts.to_ship}</dd></div>
+          </dl>
+
+          <div class="settings-grid">
+            <section id="producto" class="admin-card">
+              <div class="section-title">
+                <div><h2>Sérum Truffles</h2><p>{product.stock - product.available} en reserva</p></div>
+                <strong>{money(product.price_cents)}</strong>
+              </div>
+              <form method="post" action="/api/admin/store/" class="stack">
+                <input type="hidden" name="action" value="product" />
+                <input type="hidden" name="revision" value={product.revision} />
+                <div class="settings-fields">
+                  <label>Precio (MXN)<input name="price" type="number" min="10" max="99999.99" step="0.01" value={(product.price_cents / 100).toFixed(2)} required /></label>
+                  <label>Envío (MXN)<input name="shipping" type="number" min="0" max="99999.99" step="0.01" value={(product.shipping_cents / 100).toFixed(2)} required /></label>
+                  <label>Existencias totales<input name="stock" type="number" min={product.stock - product.available} max="999999" step="1" value={product.stock} required /></label>
+                </div>
+                <button class="button" type="submit">Guardar producto</button>
+              </form>
+            </section>
+            <section id="enlaces" class="admin-card">
+              <h2>Enlaces de compra</h2>
+              <div class="stack">
+                {(['instagram', 'tiktok', 'enlace'] as const).map((channel) => (
+                  <div class="campaign">
+                    <label>
+                      {channels[channel]}
+                      <input readonly value={new URL(`/pago/?origen=${channel}`, Astro.url.origin).href} />
+                    </label>
+                    <button type="button" class="minor" data-copy aria-label={`Copiar enlace de ${channels[channel]}`}>Copiar</button>
+                  </div>
+                ))}
+                <p class="copy-status" id="copy-status" role="status" hidden></p>
+              </div>
+            </section>
+          </div>
+
+          <section id="intentos" class="admin-card">
+            <div class="section-title">
+              <h2>{onlyPaid ? 'Pedidos pagados' : 'Intentos de compra'}</h2>
+              <div class="views" aria-label="Filtrar por estado">
+                <a aria-current={!onlyPaid ? 'page' : undefined} href="/admin/#intentos">Todos</a>
+                <a aria-current={onlyPaid ? 'page' : undefined} href="/admin/?vista=pedidos#intentos">Pagados</a>
+              </div>
+            </div>
+            <form class="search" method="get" action="/admin/#intentos">
+              {onlyPaid && <input type="hidden" name="vista" value="pedidos" />}
+              <label>Buscar por folio
+                <input name="folio" placeholder="LU-…" value={rawReference.slice(0, 19)} maxlength="19" />
+              </label>
+              <button class="minor">Buscar</button>
+            </form>
+            {rawReference && !reference && <p role="status">Ingresa el folio completo que aparece en el checkout.</p>}
+            {attempts.length === 0 ? <p class="empty">Todavía no hay registros para esta búsqueda.</p> : (
+              <ul class="attempt-list" role="list">
+                {attempts.slice(0, 30).map((attempt) => (
+                  <li>
+                    <details>
+                      <summary>
+                        <span><strong>{attempt.reference}</strong><small>{channels[attempt.source]} · {date.format(attempt.created_at)}</small></span>
+                        <span class="attempt-step">{steps[attempt.step]}</span>
+                        <span class="badge">{attempt.shipped_at ? 'Despachado' : statuses[attempt.status]}</span>
+                      </summary>
+                      <div class="attempt-detail">
+                        <dl>
+                          <div><dt>Último paso</dt><dd>{steps[attempt.step]}</dd></div>
+                          <div><dt>Último error</dt><dd>{attempt.last_error ? issues[attempt.last_error] : 'Sin errores registrados'}</dd></div>
+                          <div><dt>Contacto</dt><dd>
+                            {attempt.email ? <a href={`mailto:${encodeURIComponent(attempt.email).replace('%40', '@')}`}>{attempt.email}</a> : 'Correo pendiente'}
+                            <br />
+                            {attempt.phone ? <a href={`tel:${attempt.phone.replace(/[^+\d]/g, '')}`}>{attempt.phone}</a> : 'Teléfono pendiente'}
+                          </dd></div>
+                          {attempt.shipping && <div><dt>Envío</dt><dd>
+                            {attempt.shipping.name}<br />
+                            {attempt.shipping.street}, {attempt.shipping.neighborhood}, {attempt.shipping.postal}<br />
+                            {attempt.shipping.city}, {attempt.shipping.state}, México
+                          </dd></div>}
+                          {attempt.price_cents !== null && <div><dt>Total de prueba</dt><dd>{money(attempt.price_cents + (attempt.shipping_cents ?? 0))}</dd></div>}
+                        </dl>
+                        <div class="stack">
+                          <form class="stack" method="post" action="/api/admin/store/">
+                            <input type="hidden" name="action" value="support" />
+                            <input type="hidden" name="id" value={attempt.id} />
+                            <input type="hidden" name="reference" value={attempt.reference} />
+                            <label>Nota de soporte<textarea name="note" maxlength="1000" rows="3">{attempt.support_note ?? ''}</textarea></label>
+                            <button class="minor">Guardar nota</button>
+                          </form>
+                          {attempt.status === 'paid' && !attempt.shipped_at && <form method="post" action="/api/admin/store/">
+                            <input type="hidden" name="action" value="ship" />
+                            <input type="hidden" name="id" value={attempt.id} />
+                            <input type="hidden" name="reference" value={attempt.reference} />
+                            <button class="button">Marcar despachado</button>
+                          </form>}
+                        </div>
+                      </div>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(page > 1 || attempts.length > 30) && <nav class="pagination" aria-label="Páginas">
+              {page > 1 && <a href={listPage(page - 1)}>Anterior</a>}
+              {attempts.length > 30 && <a href={listPage(page + 1)}>Siguiente</a>}
+            </nav>}
+          </section>
+        </>}
+      </>
+    )}
+  </main>
+</BaseLayout>
+
+<script>
+  const login = document.querySelector<HTMLFormElement>('#sign-in');
+  const loginStatus = document.getElementById('login-status');
+  login?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = login.querySelector('button');
+    if (!button || button.disabled || !loginStatus) return;
+    button.disabled = true;
+    loginStatus.hidden = true;
+    const fields = new FormData(login);
+    try {
+      const response = await fetch(login.action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: fields.get('email'), password: fields.get('password'), rememberMe: false }),
+      });
+      if (response.ok) {
+        window.location.assign('/admin/');
+        return;
+      }
+      loginStatus.textContent = response.status === 429
+        ? 'Espera un momento antes de volver a intentar.'
+        : 'Revisa el correo y la contraseña.';
+    } catch {
+      loginStatus.textContent = 'No se pudo iniciar sesión. Vuelve a intentarlo.';
+    }
+    loginStatus.hidden = false;
+    button.disabled = false;
+  });
+  const signOut = document.querySelector<HTMLButtonElement>('#sign-out');
+  signOut?.addEventListener('click', async () => {
+    signOut.disabled = true;
+    try {
+      const response = await fetch('/api/admin/auth/sign-out/', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      });
+      if (response.ok) window.location.assign('/admin/');
+      else signOut.disabled = false;
+    } catch { signOut.disabled = false; }
+  });
+  const copyStatus = document.getElementById('copy-status');
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const input = button.parentElement?.querySelector('input');
+      if (!input || !copyStatus) return;
+      try {
+        await navigator.clipboard.writeText(input.value);
+        copyStatus.textContent = 'Enlace copiado.';
+      } catch {
+        input.focus();
+        input.select();
+        copyStatus.textContent = 'Seleccionaste el enlace. Puedes copiarlo desde el campo.';
+      }
+      copyStatus.hidden = false;
+    });
+  });
+</script>
+
+<style>
+  .admin-width { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+  .admin-header { background: var(--ink); color: var(--surface); }
+  .admin-header__inner, .admin-intro, .section-title {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem;
+  }
+  .admin-header__inner { padding-block: 1rem; }
+  .admin-header nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0.85rem; font-size: 0.875rem; }
+  .admin-header a, .plain { color: inherit; }
+  .plain { background: transparent; border: 0; font: inherit; text-decoration: underline; }
+  .admin-main { display: grid; gap: 1.25rem; padding-block: clamp(2rem, 6vw, 4.25rem); }
+  .admin-main--login { max-inline-size: 28rem; min-block-size: 65vh; align-content: center; }
+  .admin-card {
+    display: grid; align-content: start; gap: 1rem; padding: clamp(0.95rem, 3vw, 1.6rem);
+    background: var(--surface); border: 1px solid var(--rule); min-inline-size: 0;
+  }
+  .admin-card h2 { font: 600 2rem/1.05 var(--font-display); }
+  h1 { font: 600 clamp(2.4rem, 8vw, 4.5rem)/0.95 var(--font-display); letter-spacing: -0.045em; }
+  .admin-intro .eyebrow { margin-block-end: 0.5rem; }
+  .mode, .badge { border: 1px solid var(--rule); color: var(--secondary); padding: 0.3rem 0.55rem; font-size: 0.78rem; }
+  .metrics { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .metrics div { padding: clamp(0.85rem, 3vw, 1.2rem); background: var(--ink); color: var(--surface); }
+  .metrics dt { font-size: 0.84rem; }
+  .metrics dd { margin: 0.4rem 0 0; font: 600 2.25rem/1 var(--font-display); }
+  .settings-grid, .settings-fields, .stack { display: grid; gap: 0.8rem; }
+  .section-title p, .empty, .copy-status { font-size: 0.875rem; color: var(--secondary); }
+  label { display: grid; gap: 0.3rem; font-size: 0.84rem; font-weight: 650; }
+  input, textarea {
+    inline-size: 100%; min-block-size: 2.65rem; padding: 0.5rem; background: var(--surface);
+    border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 1rem;
+  }
+  textarea { resize: vertical; }
+  button { cursor: pointer; font-family: inherit; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .stack .button, .stack .minor { justify-self: start; }
+  .login .button { inline-size: 100%; }
+  .minor { border: 1px solid var(--line); background: transparent; padding: 0.55rem 0.65rem; color: var(--ink); min-block-size: 2.65rem; }
+  .campaign, .search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; align-items: end; }
+  .search { max-inline-size: 28rem; }
+  .feedback { border-inline-start: 3px solid var(--metal); padding: 0.5rem 0.7rem; }
+  .views, .pagination { display: flex; gap: 0.8rem; font-size: 0.875rem; }
+  .views a[aria-current] { font-weight: 700; text-decoration: underline; }
+  .attempt-list { list-style: none; margin: 0; padding: 0; }
+  .attempt-list li { border-block-start: 1px solid var(--rule); }
+  details summary {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; align-items: center;
+    cursor: pointer; padding-block: 0.85rem; overflow-wrap: anywhere; list-style: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary small { display: block; color: var(--secondary); }
+  details summary .badge { grid-column: 1 / -1; justify-self: start; }
+  .attempt-step { color: var(--secondary); font-size: 0.85rem; }
+  .attempt-detail { display: grid; gap: 1rem; padding-block: 0 1.1rem; }
+  .attempt-detail dl { display: grid; gap: 0.45rem; margin: 0; }
+  .attempt-detail dt { font-size: 0.82rem; color: var(--secondary); }
+  .attempt-detail dd { margin: 0; overflow-wrap: anywhere; }
+  .attempt-detail dd a { text-decoration: underline; }
+  @media (min-width: 42rem) {
+    .metrics, .settings-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .settings-grid > section { grid-column: span 2; }
+    .settings-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    details summary { grid-template-columns: minmax(0, 1fr) 6rem 9rem; }
+    details summary .badge { grid-column: auto; }
+    .attempt-detail { grid-template-columns: 1fr 1fr; }
+  }
+</style>

@@ -2,6 +2,7 @@
 import { landing } from '../content/landing';
 import CheckoutLayout from '../layouts/CheckoutLayout.astro';
 import { getStripePaymentStatus } from '../server/stripe';
+import { money } from '../server/store';
 
 export const prerender = false;
 
@@ -11,7 +12,7 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex');
 
 const { order, product } = landing;
 const sessionId = Astro.url.searchParams.get('session_id');
-const status = await getStripePaymentStatus(sessionId);
+const { status, amount, reference } = await getStripePaymentStatus(sessionId);
 const verificationPath = sessionId
   ? `/exito/?${new URLSearchParams({ session_id: sessionId })}`
   : '/pago/';
@@ -55,8 +56,9 @@ const view = views[status];
       </div>
       <div>
         <dt>Importe de prueba</dt>
-        <dd>{product.priceLabel}</dd>
+        <dd>{amount === undefined ? product.priceLabel : money(amount)}</dd>
       </div>
+      {reference && <div><dt>Folio del pedido</dt><dd>{reference}</dd></div>}
     </dl>
   )}
 

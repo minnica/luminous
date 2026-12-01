@@ -3,7 +3,14 @@ import { Image } from 'astro:assets';
 import heroImage from '../assets/serum-portada.jpg';
 import { landing } from '../content/landing';
 import Layout from '../layouts/BaseLayout.astro';
+import { storeConfigured } from '../server/database';
+import { sourceFrom } from '../server/store';
 
+export const prerender = false;
+if (storeConfigured()) {
+  const source = sourceFrom(Astro.url.searchParams.get('origen'));
+  return Astro.redirect(`/pago/?origen=${source}`, 302);
+}
 const { brand, order, product } = landing;
 ---
 

@@ -1,0 +1,75 @@
+---
+import { type Source, type ProductSettings } from '../server/store';
+
+interface Props {
+  product: ProductSettings;
+  source: Source;
+  publishableKey: string;
+}
+const { product, source, publishableKey } = Astro.props;
+---
+
+<form id="checkout-shipping" method="post" action="/api/pilot-checkout/" data-source={source} data-publishable-key={publishableKey}>
+  <input type="hidden" name="price" value={product.price_cents} />
+  <input type="hidden" name="shippingPrice" value={product.shipping_cents} />
+  <fieldset>
+    <legend>Datos de envío</legend>
+    <div class="shipping-fields">
+      <label>Nombre completo
+        <input name="name" autocomplete="shipping name" maxlength="100" required />
+      </label>
+      <label>Correo electrónico
+        <input id="checkout-email" name="email" type="email" autocomplete="shipping email" maxlength="254" required />
+      </label>
+      <label>Teléfono
+        <input name="phone" type="tel" autocomplete="shipping tel" maxlength="24" required />
+      </label>
+      <label>Calle, número e interior
+        <input name="street" autocomplete="shipping address-line1" maxlength="180" required />
+      </label>
+      <label>Colonia
+        <input name="neighborhood" autocomplete="shipping address-line2" maxlength="100" required />
+      </label>
+      <label>Código postal
+        <input name="postal" inputmode="numeric" autocomplete="shipping postal-code" pattern="[0-9]{5}" maxlength="5" required />
+      </label>
+      <label>Ciudad o municipio
+        <input name="city" autocomplete="shipping address-level2" maxlength="100" required />
+      </label>
+      <label>Estado
+        <input name="state" autocomplete="shipping address-level1" maxlength="100" required />
+      </label>
+    </div>
+  </fieldset>
+  <button class="button" type="submit" disabled>Continuar al pago</button>
+  <noscript>Activa JavaScript para continuar con Stripe.</noscript>
+</form>
+
+<p id="checkout-reference" class="reference" hidden>
+  Si necesitas ayuda, comparte el folio <strong></strong>. Consulta la <a href="/#ayuda">sección de ayuda</a>.
+</p>
+
+<style>
+  form, .shipping-fields { display: grid; gap: 0.85rem; }
+  fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+  legend { margin-block-end: 0.6rem; font-weight: 700; }
+  label { display: grid; gap: 0.25rem; font-size: 0.875rem; font-weight: 650; }
+  input {
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    background: var(--surface);
+    font: inherit;
+    font-size: 1rem;
+  }
+  button { cursor: pointer; font-family: inherit; }
+  button:disabled { opacity: 0.65; cursor: default; }
+  .reference { color: var(--secondary); font-size: 0.85rem; }
+  .reference a { text-decoration: underline; }
+  @media (min-width: 32rem) {
+    .shipping-fields { grid-template-columns: 1fr 1fr; }
+    label:nth-child(4) { grid-column: 1 / -1; }
+  }
+</style>

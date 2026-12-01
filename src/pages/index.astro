@@ -4,8 +4,17 @@ import heroImage from '../assets/serum-portada.jpg';
 import EditorialSections from '../components/EditorialSections.astro';
 import { landing } from '../content/landing';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { storeConfigured } from '../server/database';
+import { getProduct, money } from '../server/store';
 
+export const prerender = false;
 const { brand, pageTitle, pageDescription, skipLabel, navigation, product, order } = landing;
+const pilot = storeConfigured();
+const settings = pilot ? await getProduct().catch(() => undefined) : undefined;
+const priceLabel = settings ? money(settings.price_cents) : pilot ? 'Consulta el precio' : product.priceLabel;
+const priceNote = pilot ? (settings?.available === 0 ? 'Agotado' : '') : product.priceNote;
+const buyPath = pilot ? '/pago/' : order.path;
+if (pilot) Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
@@ -43,9 +52,9 @@ const { brand, pageTitle, pageDescription, skipLabel, navigation, product, order
           <h1 id="hero-title">{product.category} <em>{product.variant}</em></h1>
           <p class="hero__tagline">{product.tagline}</p>
           <div class="hero__commerce">
-            <p class="hero__price"><strong>{product.priceLabel}</strong><span>{product.priceNote}</span></p>
+            <p class="hero__price"><strong>{priceLabel}</strong>{priceNote && <span>{priceNote}</span>}</p>
             <div class="hero__actions">
-              <a class="button hero__buy" href={order.path} data-buy-primary>{product.buyLabel}</a>
+              <a class="button hero__buy" href={buyPath} data-buy-primary>{product.buyLabel}</a>
               <a class="text-link" href="#serum">{product.exploreLabel}</a>
             </div>
           </div>
@@ -53,7 +62,7 @@ const { brand, pageTitle, pageDescription, skipLabel, navigation, product, order
       </div>
     </section>
 
-    <EditorialSections />
+    <EditorialSections {pilot} {buyPath} {priceLabel} {priceNote} />
   </main>
 
   <footer class="site-footer">
@@ -64,8 +73,8 @@ const { brand, pageTitle, pageDescription, skipLabel, navigation, product, order
   </footer>
 
   <aside class="buy-dock" aria-label={product.quickBuyLabel} hidden>
-    <p class="buy-dock__price"><strong>{product.priceLabel}</strong><span>{product.priceNote}</span></p>
-    <a class="button" href={order.path}>{product.buyLabel}</a>
+    <p class="buy-dock__price"><strong>{priceLabel}</strong>{priceNote && <span>{priceNote}</span>}</p>
+    <a class="button" href={buyPath}>{product.buyLabel}</a>
   </aside>
 </BaseLayout>
 

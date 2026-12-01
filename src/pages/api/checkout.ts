@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { storeConfigured } from '../../server/database';
 import {
   createStripeCheckout,
   createStripeElementsCheckout,
@@ -32,6 +33,7 @@ export const POST: APIRoute = async ({ request, url }) => {
   if (!origin || request.headers.get('origin') !== origin || contentType !== 'application/x-www-form-urlencoded') {
     return new Response(null, { status: 403, headers });
   }
+  if (storeConfigured()) return unavailable();
   if (!isStripeTestConfigured() || (embedded && !stripeTestPublishableKey())) return unavailable();
 
   try {

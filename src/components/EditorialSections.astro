@@ -3,7 +3,19 @@ import { Picture } from 'astro:assets';
 import detailImage from '../assets/serum-detalle.jpg';
 import { landing } from '../content/landing';
 
-const { detail, ritual, help, closing, product, order } = landing;
+interface Props {
+  pilot: boolean;
+  buyPath: string;
+  priceLabel: string;
+  priceNote: string;
+}
+const { pilot, buyPath, priceLabel, priceNote } = Astro.props;
+const { detail, ritual, help, closing, product } = landing;
+const pilotAnswers = [
+  'El sérum se vende exclusivamente en el sitio de Luminous, según las existencias en México.',
+  'En la página de pago puedes consultar el precio y el costo de envío en México antes de confirmar.',
+  'Se abre la página de pago. Completa los datos de envío y continúa a Stripe para probar el cobro.',
+];
 ---
 
 <section class="detail-band" id="serum" aria-labelledby="detail-title">
@@ -60,13 +72,13 @@ const { detail, ritual, help, closing, product, order } = landing;
       <a href="#preguntas" class="text-link help-link">{help.linkLabel}</a>
     </header>
     <div class="faq-list" id="preguntas" tabindex="-1" data-reveal>
-      {help.faqs.map((faq) => (
+      {help.faqs.map((faq, index) => (
         <details>
           <summary>
             <span>{faq.question}</span>
             <span class="faq-state" aria-hidden="true"></span>
           </summary>
-          <p>{faq.answer}</p>
+          <p>{pilot ? pilotAnswers[index] : faq.answer}</p>
         </details>
       ))}
     </div>
@@ -77,8 +89,8 @@ const { detail, ritual, help, closing, product, order } = landing;
   <div class="wrap closing-layout" data-reveal>
     <p class="eyebrow">{closing.eyebrow}</p>
     <h2 id="closing-title">{closing.title}</h2>
-    <p class="closing-price"><strong>{product.priceLabel}</strong><span>{product.priceNote}</span></p>
-    <a href={order.path} class="button button--light">{product.buyLabel}</a>
+    <p class="closing-price"><strong>{priceLabel}</strong>{priceNote && <span>{priceNote}</span>}</p>
+    <a href={buyPath} class="button button--light">{product.buyLabel}</a>
   </div>
 </section>
 

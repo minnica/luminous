@@ -1,0 +1,102 @@
+---
+import { landing } from '../content/landing';
+import CheckoutLayout from '../layouts/CheckoutLayout.astro';
+import { getStripePaymentStatus } from '../server/stripe';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
+const { order, product } = landing;
+const sessionId = Astro.url.searchParams.get('session_id');
+const status = await getStripePaymentStatus(sessionId);
+const verificationPath = sessionId
+  ? `/exito/?${new URLSearchParams({ session_id: sessionId })}`
+  : '/pago/';
+
+const views = {
+  paid: {
+    title: 'Pago de prueba confirmado',
+    description: 'Stripe confirmó el pago de esta demostración. El importe es simulado.',
+    nextLabel: order.returnLabel,
+    nextPath: order.returnPath,
+  },
+  pending: {
+    title: 'Pago de prueba pendiente',
+    description: 'Stripe todavía está procesando la confirmación. Puedes consultar el estado de nuevo.',
+    nextLabel: 'Consultar estado de nuevo',
+    nextPath: verificationPath,
+  },
+  unconfirmed: {
+    title: 'Pago de prueba sin confirmar',
+    description: 'No hay una confirmación de pago para esta visita. Puedes volver a la pantalla de pago de prueba.',
+    nextLabel: 'Volver al pago de prueba',
+    nextPath: '/pago/',
+  },
+  unavailable: {
+    title: 'Confirmación no disponible',
+    description: 'No pudimos verificar el estado del pago con Stripe en este momento.',
+    nextLabel: sessionId ? 'Consultar estado de nuevo' : 'Volver al pago de prueba',
+    nextPath: verificationPath,
+  },
+};
+
+const view = views[status];
+---
+
+<CheckoutLayout title={view.title} description={view.description} panelLabel="Resultado del pago de prueba">
+  {status === 'paid' && (
+    <dl class="result-summary">
+      <div>
+        <dt>Producto</dt>
+        <dd>{product.name} · 1 unidad</dd>
+      </div>
+      <div>
+        <dt>Importe de prueba</dt>
+        <dd>{product.priceLabel}</dd>
+      </div>
+    </dl>
+  )}
+
+  <div class="result-actions">
+    <a class="button" href={view.nextPath}>{view.nextLabel}</a>
+    {status !== 'paid' && <a class="text-link" href={order.returnPath}>{order.returnLabel}</a>}
+  </div>
+</CheckoutLayout>
+
+<style>
+  .result-summary {
+    display: grid;
+    gap: 0.875rem;
+    margin: 0;
+  }
+
+  .result-summary div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 0.875rem;
+    padding-block-end: 0.875rem;
+    border-block-end: 1px solid var(--rule);
+  }
+
+  .result-summary dt {
+    color: var(--secondary);
+  }
+
+  .result-summary dd {
+    margin: 0;
+    font-weight: 650;
+  }
+
+  .result-actions {
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  .result-actions .text-link {
+    justify-self: center;
+  }
+</style>

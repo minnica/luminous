@@ -1,4 +1,5 @@
-const samplePrice = 590;
+export const samplePriceInCents = 59_000;
+const samplePrice = samplePriceInCents / 100;
 const category = 'Sérum';
 const variant = 'Truffles';
 const priceLabel = `${new Intl.NumberFormat('es-MX', {
@@ -64,7 +65,7 @@ export const landing = {
       },
       {
         question: '¿Qué pasa al tocar «Comprar sérum»?',
-        answer: 'Se abre un resumen de pedido de ejemplo con una unidad de Truffles. Puedes revisar el precio de muestra y regresar a esta página. La demostración no solicita datos personales ni realiza cobros.',
+        answer: 'Se abre un resumen con una unidad de Truffles. Desde ahí puedes probar el pago en Stripe con datos ficticios y volver a Luminous. El modo de prueba simula el cobro.',
       },
     ],
   },
@@ -82,7 +83,7 @@ export const landing = {
     shippingLabel: 'Envío',
     shippingValue: 'Por confirmar',
     totalLabel: 'Subtotal de muestra',
-    note: 'Este pedido es de demostración. Aquí no se solicitan datos personales ni se realiza ningún cargo.',
+    note: 'El pedido es de demostración. Usa datos ficticios y una tarjeta de prueba si continúas a Stripe.',
     returnLabel: 'Volver a Luminous',
   },
 };

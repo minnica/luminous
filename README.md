@@ -1,6 +1,6 @@
 # Luminous
 
-Demo local de la landing de Truffles y del resumen de pedido. El recorrido usa un precio de muestra y un estado de envío por confirmar. El resumen ilustra la compra sin solicitar datos personales ni hacer un cargo.
+Demo de la landing de Truffles y su pedido de ejemplo. El pago usa Stripe Checkout en modo de pruebas y un importe de muestra en pesos mexicanos.
 
 ## Iniciar la demo
 
@@ -11,17 +11,28 @@ npm ci
 npm run dev
 ```
 
-Abre [la landing local](http://localhost:4321/) y elige **Comprar sérum** para probar el recorrido. Para verificar y abrir la compilación estática:
+Abre [la landing local](http://localhost:4321/) y elige **Comprar sérum**. Para verificar el proyecto y compilar para Vercel:
 
 ```sh
 npm run check
 npm run build
-npm run preview
 ```
+
+## Probar pagos
+
+Crea `.env.local` a partir de [`.env.example`](.env.example). Asigna a `STRIPE_SECRET_KEY` una clave secreta de un sandbox o del modo de pruebas de Stripe. El servidor acepta únicamente claves de prueba. En Vercel, guarda la clave como variable secreta y configura `STRIPE_CHECKOUT_ORIGIN` con el origen HTTPS de la demo, sin ruta. En local se admite el origen del servidor en loopback.
+
+Si usas un sandbox temporal, puedes indicar su vencimiento en `STRIPE_TEST_AVAILABLE_UNTIL` con una fecha y hora ISO 8601. A partir de esa fecha la pasarela muestra la opción de volver al resumen.
+
+1. Abre el resumen de pedido y selecciona **Continuar al pago de prueba**. Revisa el importe y continúa a Stripe.
+2. Para probar la confirmación, usa `4242 4242 4242 4242`, una fecha futura, un CVC de tres dígitos y datos ficticios. Stripe te devuelve a la pantalla de confirmación.
+3. Puedes probar el rechazo con `4000 0000 0000 0002`. Para cancelar, usa el enlace de regreso de Stripe. [Tarjetas de prueba de Stripe](https://docs.stripe.com/testing)
+
+Astro genera las páginas de la campaña como estáticas. El adaptador de Vercel ejecuta las rutas de pago y confirmación bajo demanda. La confirmación consulta la sesión de Stripe en el servidor. El flujo de demostración no genera pedidos para surtir.
 
 ## Cambiar contenido
 
-- Edita `samplePrice` y los textos en `src/content/landing.ts`. Cambia `order.path` para actualizar el destino de los tres enlaces de compra.
+- Edita `samplePriceInCents` y los textos en `src/content/landing.ts`. Cambia `order.path` para actualizar el destino de los tres enlaces de compra.
 - Sustituye `src/assets/serum-portada.jpg` y `src/assets/serum-detalle.jpg` cuando estén disponibles las fotos aprobadas. Mantén el frasco centrado y completo para el recorte de portada y actualiza los textos alternativos. Astro vuelve a generar los tamaños y formatos al compilar.
 
 ## Material provisional

@@ -52,7 +52,10 @@ const { brand, order, product } = landing;
       </dl>
 
       <p class="order-summary__note">{order.note}</p>
-      <a class="button order-summary__return" href={order.returnPath}>{order.returnLabel}</a>
+      <div class="order-summary__actions">
+        <a class="button" href="/pago/">Continuar al pago de prueba</a>
+        <a class="text-link" href={order.returnPath}>{order.returnLabel}</a>
+      </div>
     </section>
   </main>
 </Layout>
@@ -192,9 +195,13 @@ const { brand, order, product } = landing;
     line-height: 1.45;
   }
 
-  .order-summary__return {
-    display: flex;
-    inline-size: 100%;
+  .order-summary__actions {
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  .order-summary__actions .text-link {
+    justify-self: center;
   }
 
   @media (min-width: 48rem) {

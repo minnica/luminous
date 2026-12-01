@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import heroImage from '../assets/serum-portada.jpg';
 import { landing } from '../content/landing';
 import CheckoutLayout from '../layouts/CheckoutLayout.astro';
-import { isStripeTestConfigured } from '../server/stripe';
+import { isStripeTestConfigured, stripeTestPublishableKey } from '../server/stripe';
 
 export const prerender = false;
 
@@ -13,6 +13,7 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const { order, product } = landing;
 const state = Astro.url.searchParams.get('estado');
 const canCheckout = isStripeTestConfigured() && state !== 'no-disponible';
+const publishableKey = canCheckout ? stripeTestPublishableKey() : undefined;
 
 let notice;
 if (!canCheckout) {
@@ -47,22 +48,45 @@ if (!canCheckout) {
 
   <dl class="payment-total">
     <dt>Importe de prueba</dt>
-    <dd>{product.priceLabel}</dd>
+    <dd id="payment-amount">{product.priceLabel}</dd>
   </dl>
 
   {notice && <p class="payment-notice">{notice}</p>}
 
   {canCheckout && (
-    <form class="payment-form" method="post" action="/api/checkout/">
-      <input type="hidden" name="attempt" value={crypto.randomUUID()} />
-      <button class="button" type="submit">Continuar a Stripe</button>
-    </form>
+    <>
+      <form id="checkout-start" class="payment-form" method="post" action="/api/checkout/" data-publishable-key={publishableKey}>
+        <input type="hidden" name="attempt" value={crypto.randomUUID()} />
+        <button class="button" type="submit">Continuar a Stripe</button>
+      </form>
+
+      <p id="checkout-notice" class="payment-notice" role="status" hidden></p>
+
+      <form id="checkout-payment" class="payment-form" hidden>
+        <div class="payment-field">
+          <label for="checkout-email">Correo electrónico</label>
+          <input id="checkout-email" type="email" placeholder="prueba@example.com" required />
+        </div>
+        <div id="payment-element"></div>
+        <button class="button" type="submit" disabled>Pagar</button>
+      </form>
+
+      <dialog id="payment-error" class="payment-dialog" aria-labelledby="payment-error-title" aria-describedby="payment-error-description">
+        <h2 id="payment-error-title">Revisa los datos de pago</h2>
+        <p id="payment-error-description"></p>
+        <form method="dialog">
+          <button class="button" autofocus>Cambiar datos de pago</button>
+        </form>
+      </dialog>
+    </>
   )}
 
   <a class:list={[canCheckout ? 'text-link' : 'button', 'payment-back']} href={order.path}>
     Volver al resumen
   </a>
 </CheckoutLayout>
+
+<script src="../scripts/checkout.ts"></script>
 
 <style>
   .payment-item {
@@ -113,6 +137,67 @@ if (!canCheckout) {
   }
 
   .payment-form .button {
+    inline-size: 100%;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  #checkout-payment:not([hidden]),
+  .payment-field {
+    display: grid;
+    gap: 0.875rem;
+  }
+
+  .payment-field {
+    gap: 0.35rem;
+  }
+
+  .payment-field label {
+    font-size: 0.9375rem;
+    font-weight: 650;
+  }
+
+  .payment-field input {
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+  }
+
+  .payment-form .button:disabled {
+    opacity: 0.65;
+    cursor: progress;
+  }
+
+  .payment-dialog {
+    inline-size: min(100% - 2rem, 25rem);
+    max-block-size: calc(100dvh - 2rem);
+    padding: clamp(1.25rem, 6vw, 2.25rem);
+    border: 1px solid var(--line);
+    border-block-start: 3px solid #9c352b;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1.25rem 3rem #171f3040;
+  }
+
+  .payment-dialog::backdrop {
+    background: #171f3099;
+  }
+
+  .payment-dialog h2 {
+    font: 600 clamp(1.9rem, 6vw, 2.4rem) / 1 var(--font-display);
+    letter-spacing: -0.03em;
+  }
+
+  .payment-dialog p {
+    margin-block: 0.85rem 1.5rem;
+    color: var(--secondary);
+  }
+
+  .payment-dialog .button {
     inline-size: 100%;
     font-family: inherit;
     cursor: pointer;

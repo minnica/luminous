@@ -13,6 +13,7 @@ type CheckoutSession = {
   currency?: string;
   amount_total?: number;
   metadata?: { flow?: string };
+  client_secret?: string;
   url?: string;
 };
 
@@ -26,6 +27,11 @@ function testKey(): string | undefined {
 
 export function isStripeTestConfigured(): boolean {
   return Boolean(testKey());
+}
+
+export function stripeTestPublishableKey(): string | undefined {
+  const key = getSecret('STRIPE_PUBLISHABLE_KEY')?.trim();
+  return key && /^pk_test_[A-Za-z0-9_]+$/.test(key) ? key : undefined;
 }
 
 export function trustedCheckoutOrigin(url: URL): string | undefined {
@@ -46,7 +52,7 @@ async function stripeRequest(key: string, path = '', options: RequestInit = {}) 
   });
 }
 
-export async function createStripeCheckout(origin: string, attempt: string): Promise<string | undefined> {
+async function createCheckoutSession(origin: string, attempt: string, embedded: boolean): Promise<CheckoutSession | undefined> {
   const key = testKey();
   if (!key) return;
 
@@ -60,23 +66,43 @@ export async function createStripeCheckout(origin: string, attempt: string): Pro
     'line_items[0][price_data][unit_amount]': String(samplePriceInCents),
     'line_items[0][price_data][product_data][name]': landing.product.name,
     'metadata[flow]': flow,
-    success_url: `${origin}/exito/?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/pago/?estado=cancelado`,
   });
+  const successUrl = `${origin}/exito/?session_id={CHECKOUT_SESSION_ID}`;
+  if (embedded) {
+    sessionData.set('ui_mode', 'elements');
+    sessionData.set('return_url', successUrl);
+  } else {
+    sessionData.set('success_url', successUrl);
+    sessionData.set('cancel_url', `${origin}/pago/?estado=cancelado`);
+  }
 
   const response = await stripeRequest(key, '', {
     method: 'POST',
-    headers: { 'Idempotency-Key': `luminous-${attempt}` },
+    headers: { 'Idempotency-Key': embedded ? `luminous-elements-${attempt}` : `luminous-${attempt}` },
     body: sessionData,
   });
   if (response.status === 401 || response.status === 403) return;
   if (!response.ok) throw new Error(`Stripe Checkout returned HTTP ${response.status}`);
 
   const session: CheckoutSession = await response.json();
-  if (session.livemode !== false || !session.url) throw new Error('Stripe did not return a test checkout URL');
+  if (session.livemode !== false) throw new Error('Stripe did not return a test checkout session');
+  return session;
+}
+
+export async function createStripeCheckout(origin: string, attempt: string): Promise<string | undefined> {
+  const session = await createCheckoutSession(origin, attempt, false);
+  if (!session) return;
+  if (!session.url) throw new Error('Stripe did not return a checkout URL');
   const checkoutUrl = new URL(session.url);
   if (checkoutUrl.origin !== 'https://checkout.stripe.com') throw new Error('Unexpected Stripe Checkout origin');
   return checkoutUrl.href;
+}
+
+export async function createStripeElementsCheckout(origin: string, attempt: string): Promise<string | undefined> {
+  const session = await createCheckoutSession(origin, attempt, true);
+  if (!session) return;
+  if (!session.client_secret) throw new Error('Stripe did not return a Checkout client secret');
+  return session.client_secret;
 }
 
 type PaymentStatus = 'paid' | 'pending' | 'unconfirmed' | 'unavailable';

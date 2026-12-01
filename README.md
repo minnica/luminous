@@ -20,13 +20,13 @@ npm run build
 
 ## Probar pagos
 
-Crea `.env.local` a partir de [`.env.example`](.env.example). Asigna a `STRIPE_SECRET_KEY` una clave secreta de un sandbox o del modo de pruebas de Stripe. El servidor acepta únicamente claves de prueba. En Vercel, guarda la clave como variable secreta y configura `STRIPE_CHECKOUT_ORIGIN` con el origen HTTPS de la demo, sin ruta. En local se admite el origen del servidor en loopback.
+Crea `.env.local` a partir de [`.env.example`](.env.example). Asigna a `STRIPE_SECRET_KEY` la clave secreta de un sandbox y a `STRIPE_PUBLISHABLE_KEY` la clave publicable `pk_test_` del mismo sandbox para el formulario integrado. El servidor acepta únicamente claves de prueba. En Vercel, guarda la clave secreta como variable de tipo Secret y configura `STRIPE_CHECKOUT_ORIGIN` con el origen HTTPS de la demo, sin ruta. En local se admite el origen del servidor en loopback.
 
 Si usas un sandbox temporal, puedes indicar su vencimiento en `STRIPE_TEST_AVAILABLE_UNTIL` con una fecha y hora ISO 8601. A partir de esa fecha la pasarela muestra la opción de volver al resumen.
 
 1. Abre el resumen de pedido y selecciona **Continuar al pago de prueba**. Revisa el importe y continúa a Stripe.
-2. Para probar la confirmación, usa `4242 4242 4242 4242`, una fecha futura, un CVC de tres dígitos y datos ficticios. Stripe te devuelve a la pantalla de confirmación.
-3. Puedes probar el rechazo con `4000 0000 0000 0002`. Para cancelar, usa el enlace de regreso de Stripe. [Tarjetas de prueba de Stripe](https://docs.stripe.com/testing)
+2. Para probar la confirmación, usa `4242 4242 4242 4242`, una fecha futura, un CVC de tres dígitos y datos ficticios. El pago confirmado abre la pantalla de éxito.
+3. Prueba el rechazo con `4000 0000 0000 0002`. En el modal, elige **Cambiar datos de pago** para regresar al formulario. Edita la tarjeta y vuelve a elegir **Pagar** para enviar un nuevo intento. [Tarjetas de prueba de Stripe](https://docs.stripe.com/testing)
 
 Astro genera las páginas de la campaña como estáticas. El adaptador de Vercel ejecuta las rutas de pago y confirmación bajo demanda. La confirmación consulta la sesión de Stripe en el servidor. El flujo de demostración no genera pedidos para surtir.
 
